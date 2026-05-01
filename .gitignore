@@ -1,0 +1,23 @@
+# secrets & tokens — never commit these
+.env
+credentials.json
+token_account*.json
+code_verifier_*.txt
+
+# app data
+orders.db
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+
+# OS
+.DS_Store
+Thumbs.db

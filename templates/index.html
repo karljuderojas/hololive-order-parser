@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Order Tracker</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #f5f4f0;
+      --surface:   #ffffff;
+      --border:    #e4e2db;
+      --text:      #1a1a18;
+      --muted:     #6b6960;
+      --accent:    #2a2a27;
+
+      --warn-bg:   #fef3c7; --warn-tx: #92400e;
+      --info-bg:   #dbeafe; --info-tx: #1e40af;
+      --ok-bg:     #dcfce7; --ok-tx:   #166534;
+      --danger-bg: #fee2e2; --danger-tx:#991b1b;
+
+      --radius:    10px;
+      --shadow:    0 1px 3px rgba(0,0,0,.06);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    /* ── layout ── */
+    .container { max-width: 900px; margin: 0 auto; padding: 2rem 1.25rem; }
+
+    /* ── header ── */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 1.75rem;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+    .header h1 { font-size: 20px; font-weight: 600; margin-bottom: 2px; }
+    .header p  { font-size: 13px; color: var(--muted); }
+
+    /* ── accounts ── */
+    .accounts {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 1.5rem;
+    }
+    .account-chip {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .account-chip .dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: #d1d5db;
+    }
+    .account-chip.connected .dot { background: #22c55e; }
+    .account-chip.connected { color: var(--text); }
+    .account-chip a {
+      color: #2563eb; text-decoration: none; margin-left: 4px; font-size: 11px;
+    }
+    .account-chip a:hover { text-decoration: underline; }
+
+    /* ── summary cards ── */
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 1.5rem;
+    }
+    @media (max-width: 600px) { .summary { grid-template-columns: repeat(3, 1fr); } }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+    }
+    .card .label { font-size: 11px; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: .04em; }
+    .card .value { font-size: 28px; font-weight: 600; }
+    .card.warn  { background: var(--warn-bg); border-color: #fcd34d; }
+    .card.warn  .value { color: var(--warn-tx); }
+    .card.info  { background: var(--info-bg); border-color: #93c5fd; }
+    .card.info  .value { color: var(--info-tx); }
+    .card.ok    { background: var(--ok-bg);   border-color: #86efac; }
+    .card.ok    .value { color: var(--ok-tx); }
+
+    /* ── toolbar ── */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .filters { display: flex; gap: 4px; flex-wrap: wrap; }
+    .filter-btn {
+      padding: 5px 14px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--surface);
+      font-size: 12px;
+      cursor: pointer;
+      color: var(--muted);
+      transition: all .15s;
+    }
+    .filter-btn:hover, .filter-btn.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .actions { display: flex; gap: 8px; }
+
+    /* ── buttons ── */
+    .btn {
+      padding: 7px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 13px;
+      cursor: pointer;
+      font-weight: 500;
+      transition: all .15s;
+    }
+    .btn:hover { background: var(--bg); }
+    .btn.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .btn.primary:hover { opacity: .88; }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+    /* ── order cards ── */
+    .order-list { display: flex; flex-direction: column; gap: 8px; }
+    .order-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: start;
+    }
+    .order-top    { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; flex-wrap: wrap; }
+    .order-vendor { font-size: 15px; font-weight: 600; }
+    .order-items  { font-size: 13px; color: var(--muted); margin-bottom: 10px; line-height: 1.5; }
+    .order-items ul { margin: 4px 0 0 16px; padding: 0; }
+    .order-items li { margin-bottom: 2px; }
+    .order-meta   {
+      display: flex; gap: 16px; font-size: 12px; color: var(--muted);
+      border-top: 1px solid var(--border); padding-top: 10px; flex-wrap: wrap;
+    }
+    .order-meta span { white-space: nowrap; }
+    .order-meta .amount { font-weight: 600; color: var(--text); }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+    .badge.outstanding { background: var(--warn-bg); color: var(--warn-tx); }
+    .badge.shipped     { background: var(--info-bg); color: var(--info-tx); }
+    .badge.delivered   { background: var(--ok-bg);   color: var(--ok-tx);  }
+    .email-link { font-size: 11px; color: #2563eb; text-decoration: none; margin-left: 6px; }
+    .email-link:hover { text-decoration: underline; }
+
+    .badge.lang        { background: var(--bg); color: var(--muted); border: 1px solid var(--border); }
+    .badge.acct        { background: #f3e8ff; color: #6b21a8; }
+
+    .delete-btn {
+      background: none; border: none; cursor: pointer;
+      color: var(--muted); font-size: 16px; padding: 2px 4px; line-height: 1;
+      border-radius: 4px;
+    }
+    .delete-btn:hover { background: var(--danger-bg); color: var(--danger-tx); }
+
+    /* ── states ── */
+    .empty {
+      text-align: center; padding: 3rem 1rem;
+      color: var(--muted); font-size: 14px;
+    }
+    .toast {
+      position: fixed; bottom: 1.5rem; right: 1.5rem;
+      padding: 10px 18px; border-radius: var(--radius);
+      background: var(--accent); color: #fff; font-size: 13px;
+      opacity: 0; transition: opacity .3s; pointer-events: none;
+      box-shadow: 0 4px 12px rgba(0,0,0,.15);
+    }
+    .toast.show { opacity: 1; }
+    #scan-log {
+      font-size: 12px; color: var(--muted); min-height: 16px; text-align: right;
+    }
+
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- header -->
+  <div class="header">
+    <div>
+      <h1>Order tracker</h1>
+      <p>EN &nbsp;·&nbsp; 日本語 &nbsp;·&nbsp; 中文 &nbsp;·&nbsp; last 90 days</p>
+    </div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">
+      <button class="btn primary" id="scan-btn" onclick="startScan()">Scan emails</button>
+      <div id="scan-log"></div>
+    </div>
+  </div>
+
+  <!-- account status -->
+  <div class="accounts">
+    {% for acc in accounts %}
+    <div class="account-chip {% if status[acc].connected %}connected{% endif %}">
+      <span class="dot"></span>
+      {% if status[acc].connected %}
+        {{ status[acc].email }}
+      {% else %}
+        {{ acc }} — not connected
+        <a href="/auth/{{ acc }}">Connect ↗</a>
+      {% endif %}
+    </div>
+    {% endfor %}
+    <a class="account-chip" href="/auth/add" style="text-decoration:none;cursor:pointer;">
+      <span style="font-size:15px;line-height:1;margin-right:1px;">+</span>
+      Add account
+    </a>
+  </div>
+
+  <!-- summary -->
+  <div class="summary">
+    <div class="card">
+      <div class="label">Total orders</div>
+      <div class="value" id="s-total">—</div>
+    </div>
+    <div class="card warn">
+      <div class="label">Pending</div>
+      <div class="value" id="s-pending">—</div>
+    </div>
+    <div class="card ok">
+      <div class="label">Fulfilled</div>
+      <div class="value" id="s-fulfilled">—</div>
+    </div>
+  </div>
+
+  <!-- toolbar -->
+  <div class="toolbar">
+    <div class="filters">
+      <button class="filter-btn active" onclick="setFilter('all', this)">All</button>
+      <button class="filter-btn" onclick="setFilter('pending', this)">Pending</button>
+      <button class="filter-btn" onclick="setFilter('fulfilled', this)">Fulfilled</button>
+      {% for acc in accounts %}
+      <button class="filter-btn" onclick="setAccount('{{ acc }}', this)">{{ status[acc].email or acc }}</button>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- order list -->
+  <div class="order-list" id="order-list">
+    <div class="empty">Click "Scan emails" to load your orders.</div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let currentFilter  = 'all';
+let currentAccount = null;
+
+async function loadOrders() {
+  const params = new URLSearchParams();
+  if (currentFilter  !== 'all') params.set('status', currentFilter);
+  if (currentAccount)           params.set('account', currentAccount);
+
+  const res    = await fetch('/api/orders?' + params);
+  const orders = await res.json();
+  renderOrders(orders);
+
+  const sum = await fetch('/api/summary').then(r => r.json());
+  document.getElementById('s-total').textContent     = sum.total     ?? 0;
+  document.getElementById('s-pending').textContent   = sum.pending   ?? 0;
+  document.getElementById('s-fulfilled').textContent = sum.fulfilled ?? 0;
+}
+
+function renderOrders(orders) {
+  const list = document.getElementById('order-list');
+  if (!orders.length) {
+    list.innerHTML = '<div class="empty">No orders found for this filter.</div>';
+    return;
+  }
+  list.innerHTML = orders.map(o => {
+    const itemsHtml = o.items && o.items.length
+      ? `<ul>${o.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>`
+      : '<span>Items not specified</span>';
+
+    const statusLabel = o.status === 'outstanding' ? 'Pending' : cap(o.status);
+    const langLabel   = { en: 'EN', ja: '日本語', zh: '中文' }[o.language] || 'EN';
+    const acctNum     = parseInt(o.account.replace('account', '')) || 1;
+    const acctLabel   = 'Acct ' + acctNum;
+    const acctIndex   = acctNum - 1;
+    const emailUrl    = o.email_id
+      ? `https://mail.google.com/mail/u/${acctIndex}/#all/${o.email_id}`
+      : null;
+
+    return `
+    <div class="order-card" id="order-${o.id}">
+      <div>
+        <div class="order-top">
+          <span class="order-vendor">${esc(o.vendor || 'Unknown')}</span>
+          <span class="badge ${o.status}">${statusLabel}</span>
+          <span class="badge lang">${langLabel}</span>
+          <span class="badge acct">${acctLabel}</span>
+          ${emailUrl ? `<a class="email-link" href="${emailUrl}" target="_blank">View email ↗</a>` : ''}
+        </div>
+        ${o.order_number ? `<div style="font-size:12px;color:#888;margin-bottom:4px;">Order #${esc(o.order_number)}</div>` : ''}
+        <div class="order-items">${itemsHtml}</div>
+        <div class="order-meta">
+          ${o.order_date      ? `<span>Ordered ${o.order_date}</span>` : ''}
+          ${o.total_amount    ? `<span class="amount">${esc(o.total_amount)}</span>` : ''}
+          ${o.tracking_number ? `<span>Track: ${esc(o.tracking_number)}${o.carrier ? ' · ' + esc(o.carrier) : ''}</span>` : ''}
+          ${o.delivered_date  ? `<span>Delivered ${o.delivered_date}</span>` : ''}
+        </div>
+      </div>
+      <button class="delete-btn" onclick="deleteOrder('${o.id}')" title="Remove">✕</button>
+    </div>`;
+  }).join('');
+}
+
+async function startScan() {
+  const btn = document.getElementById('scan-btn');
+  const log = document.getElementById('scan-log');
+  btn.disabled = true;
+  btn.textContent = 'Scanning…';
+  log.textContent = 'Connecting to Gmail…';
+
+  try {
+    const res  = await fetch('/api/scan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) });
+    const data = await res.json();
+    if (data.errors && data.errors.length) {
+      log.textContent = 'Warning: ' + data.errors.join('; ');
+    } else {
+      log.textContent = `Scanned ${data.scanned} emails · found ${data.found} orders`;
+    }
+    await loadOrders();
+    showToast('Scan complete');
+  } catch (e) {
+    log.textContent = 'Error: ' + e.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Scan emails';
+  }
+}
+
+async function deleteOrder(id) {
+  await fetch(`/api/orders/${id}`, { method: 'DELETE' });
+  document.getElementById('order-' + id)?.remove();
+  showToast('Order removed');
+  const sum = await fetch('/api/summary').then(r => r.json());
+  document.getElementById('s-total').textContent     = sum.total     ?? 0;
+  document.getElementById('s-pending').textContent   = sum.pending   ?? 0;
+  document.getElementById('s-fulfilled').textContent = sum.fulfilled ?? 0;
+}
+
+function setFilter(value, btn) {
+  currentFilter = value;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  loadOrders();
+}
+
+function setAccount(value, btn) {
+  if (currentAccount === value) {
+    currentAccount = null;
+    btn.classList.remove('active');
+  } else {
+    currentAccount = value;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  loadOrders();
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function cap(s) {
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
+}
+
+// Load existing orders on page open
+loadOrders();
+</script>
+</body>
+</html>
